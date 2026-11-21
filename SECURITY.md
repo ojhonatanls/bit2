@@ -28,7 +28,7 @@ O `bit2` é uma ferramenta de reconhecimento de rede. As vulnerabilidades que in
 
 **Não abra uma issue pública** para vulnerabilidades de segurança.
 
-Envie um e-mail para o autor via o endereço listado no perfil do GitHub ([@beaverbit](https://github.com/beaverbit)), com:
+Envie um e-mail para o autor via o endereço listado no perfil do GitHub ([@jhonatan-ls](https://github.com/jhonatan-ls)), com:
 
 - Descrição do problema
 - Passos pra reproduzir
