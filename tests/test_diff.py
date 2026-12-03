@@ -49,11 +49,11 @@ def test_compare_added_removed_and_changed_ports():
     assert [entry[0][2] for entry in diff["removed"]] == [80]
     assert [entry[0][2] for entry in diff["changed"]] == [22, 443]
     formatted = format_diff(diff)
-    assert "+ 192.0.2.10:8080/tcp open service=HTTP" in formatted
-    assert "- 192.0.2.10:80/tcp open service=HTTP" in formatted
+    assert '+ 192.0.2.10:8080/tcp open service="HTTP"' in formatted
+    assert '- 192.0.2.10:80/tcp open service="HTTP"' in formatted
     assert (
-        '~ 192.0.2.10:22/tcp open service=SSH banner="SSH-2.0-old" confidence=1.00 -> '
-        'open service=SSH banner="SSH-2.0-new" confidence=1.00'
+        '~ 192.0.2.10:22/tcp open service="SSH" banner="SSH-2.0-old" confidence=1.00 -> '
+        'open service="SSH" banner="SSH-2.0-new" confidence=1.00'
     ) in formatted
 
 
@@ -89,6 +89,23 @@ def test_rejects_invalid_report_and_duplicate_ports(tmp_path):
     with pytest.raises(ValueError, match="IP invalido"):
         load_reports(invalid_ip)
 
+    invalid_confidence_path = tmp_path / "invalid-confidence.json"
+    invalid_confidence_path.write_text(
+        json.dumps(_report("192.0.2.10", [_result(80, "open", confidence=1.5)]))
+    )
+    with pytest.raises(ValueError, match="confidence invalida"):
+        load_reports(invalid_confidence_path)
+
+
+def test_diff_escapes_control_characters_in_service_names():
+    before = [_report("192.0.2.10", [_result(80, "open", service="web")])]
+    after = [_report("192.0.2.10", [_result(80, "open", service="\x1b[2J")])]
+
+    rendered = format_diff(compare_reports(before, after))
+
+    assert "\x1b" not in rendered
+    assert "\\u001b" in rendered
+
 
 def test_cli_diff_compares_files_without_scanning(tmp_path, capsys):
     old_path = tmp_path / "old.json"
@@ -98,7 +115,7 @@ def test_cli_diff_compares_files_without_scanning(tmp_path, capsys):
 
     main(["--diff", str(old_path), str(new_path)])
 
-    assert "+ 192.0.2.10:443/tcp open service=HTTPS" in capsys.readouterr().out
+    assert '+ 192.0.2.10:443/tcp open service="HTTPS"' in capsys.readouterr().out
 
 
 def test_cli_diff_missing_file_reports_error(tmp_path, capsys):

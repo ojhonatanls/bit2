@@ -1,7 +1,7 @@
 """Compare saved JSON scan reports."""
 
-import json
 import ipaddress
+import json
 import math
 
 
@@ -52,6 +52,7 @@ def _reports(payload, path):
                 not isinstance(confidence, (int, float))
                 or isinstance(confidence, bool)
                 or not math.isfinite(confidence)
+                or not 0.0 <= confidence <= 1.0
             ):
                 raise ValueError(f"{path}: resultado contem confidence invalida")
         validated.append(report)
@@ -120,7 +121,8 @@ def format_diff(diff):
 
 
 def _describe(result):
-    description = f"{result['state']} service={result.get('service') or '-'}"
+    service = json.dumps(result.get("service") or "-", ensure_ascii=True)
+    description = f"{result['state']} service={service}"
     if result.get("banner"):
         description += f" banner={json.dumps(result['banner'], ensure_ascii=True)}"
     confidence = result.get("confidence", 0.0)

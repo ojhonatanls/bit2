@@ -2,7 +2,7 @@
 
 import pytest
 
-from bit2.targets import parse_ports, parse_targets
+from bit2.targets import discover_hosts, parse_ports, parse_targets
 
 
 class TestParsePorts:
@@ -40,6 +40,11 @@ class TestParsePorts:
     def test_input_misto_invalido(self):
         with pytest.raises(ValueError):
             parse_ports("80,abc,443")
+
+    @pytest.mark.parametrize("spec", ["80-", "-1-80", "80-abc"])
+    def test_range_malformado_rejeitado(self, spec):
+        with pytest.raises(ValueError):
+            parse_ports(spec)
 
     def test_range_fora_do_limite_nao_expande(self):
         assert parse_ports("65536-999999999999999999999999999999") == []
@@ -103,3 +108,12 @@ class TestParseTargets:
     def test_ipv6_literal_rejeitado(self):
         with pytest.raises(ValueError, match="IPv6 nao e suportado"):
             parse_targets("::1")
+
+
+def test_host_discovery_propaga_erro_de_socket(monkeypatch):
+    def fail_probe(*_args):
+        raise OSError("socket limit reached")
+
+    monkeypatch.setattr("bit2.targets.probe_host", fail_probe)
+    with pytest.raises(OSError, match="socket limit reached"):
+        discover_hosts([("localhost", "127.0.0.1")], 1.0, 1, [80])

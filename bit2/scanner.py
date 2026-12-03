@@ -3,6 +3,7 @@
 # classificacao alinha com nmap: open / closed / filtered
 
 import errno
+import os
 import socket
 
 from .signatures import PROBES, SIGS
@@ -23,6 +24,23 @@ _FILTERED_ERRNOS = {
     errno.EACCES,
     errno.EPERM,
 }
+
+_LOCAL_SOCKET_ERRNOS = {
+    getattr(errno, name, None)
+    for name in (
+        "EADDRNOTAVAIL",
+        "EBADF",
+        "EAFNOSUPPORT",
+        "EINVAL",
+        "EMFILE",
+        "ENFILE",
+        "ENETDOWN",
+        "ENOBUFS",
+        "ENOMEM",
+        "ENOTSOCK",
+    )
+}
+_LOCAL_SOCKET_ERRNOS.discard(None)
 
 
 def classify_tcp_error(err_code):
@@ -66,16 +84,9 @@ def identify(banner):
 def _try_connect(ip, port, timeout):
     # faz um connect_ex isolado, devolve (err_code, sock_ou_None)
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    s.settimeout(timeout)
     try:
+        s.settimeout(timeout)
         code = s.connect_ex((ip, port))
-        if code == 0:
-            return code, s
-        try:
-            s.close()
-        except Exception:
-            pass
-        return code, None
     except socket.timeout:
         # timeout nao tem err_code, tratamos separado
         try:
@@ -83,12 +94,32 @@ def _try_connect(ip, port, timeout):
         except Exception:
             pass
         return None, None
+    except OSError as exc:
+        try:
+            s.close()
+        except Exception:
+            pass
+        if exc.errno is None:
+            raise
+        if exc.errno in _LOCAL_SOCKET_ERRNOS:
+            raise
+        return exc.errno, None
     except Exception:
         try:
             s.close()
         except Exception:
             pass
-        return None, None
+        raise
+
+    if code == 0:
+        return code, s
+    try:
+        s.close()
+    except Exception:
+        pass
+    if code in _LOCAL_SOCKET_ERRNOS:
+        raise OSError(code, os.strerror(code))
+    return code, None
 
 
 def scan_port(host, ip, port, timeout, service_detect, retries=0):
@@ -149,11 +180,11 @@ def probe_host(ip, ports, timeout):
     # tenta descobrir se o host ta vivo batendo em algumas portas comuns
     for port in ports:
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.settimeout(timeout)
         try:
+            s.settimeout(timeout)
             if s.connect_ex((ip, port)) == 0:
                 return True
-        except Exception:
+        except socket.timeout:
             pass
         finally:
             try:

@@ -201,11 +201,11 @@ def scan_single_target(host, ip, jobs, args, proto_label, human_output):
     if human_output:
         print(c("-" * 52, DIM))
         linha = f"{c('abertas:', B)} {c(str(n_open), GRN)}/{len(jobs)}"
-        if n_unkn > 0:
+        if not args.open_only and n_unkn > 0:
             linha += f"  {c(str(n_unkn) + ' indeterminadas', YEL)}"
-        if n_filt > 0:
+        if not args.open_only and n_filt > 0:
             linha += f"  {c(str(n_filt) + ' filtradas', YEL)}"
-        if args.verbose:
+        if args.verbose and not args.open_only:
             linha += f"  {c(str(n_closed) + ' fechadas', RED)}"
         linha += f"  {c(f'({dt:.2f}s)', DIM)}"
         print(linha)
@@ -432,7 +432,13 @@ def main(argv=None):
             sys.exit(1)
 
     if multi and not args.skip_discovery:
-        targets = discover_hosts(targets, max(args.timeout, 1.0), min(args.threads, 256), discovery_ports)
+        try:
+            targets = discover_hosts(
+                targets, max(args.timeout, 1.0), min(args.threads, 256), discovery_ports
+            )
+        except OSError as exc:
+            print(c(f"erro: falha de socket durante host discovery: {exc}", RED), file=sys.stderr)
+            sys.exit(1)
         if not targets:
             if human_output:
                 print(c("nenhum host vivo, saindo", YEL), file=sys.stderr)
@@ -469,6 +475,9 @@ def main(argv=None):
     except KeyboardInterrupt:
         print(c("\n[!] abortado", YEL), file=sys.stderr)
         sys.exit(130)
+    except OSError as exc:
+        print(c(f"erro: falha de socket durante o scan: {exc}", RED), file=sys.stderr)
+        sys.exit(1)
 
     dt_global = time.time() - t_global
 
@@ -483,15 +492,16 @@ def main(argv=None):
             n = r.get("open", 0)
             u = r.get("open_filtered", 0)
             total_open += n
-            total_unkn += u
+            if not args.open_only:
+                total_unkn += u
             if n > 0:
                 tag = c(" up ", GRN)
-            elif u > 0:
+            elif u > 0 and not args.open_only:
                 tag = c(" ~  ", YEL)
             else:
                 tag = c(" ?  ", DIM)
             linha = f" [{tag}] {r['ip']:<16} {c(str(n) + ' abertas', B)}"
-            if u > 0:
+            if u > 0 and not args.open_only:
                 linha += f"  {c(str(u) + ' indeterminadas', YEL)}"
             print(linha)
         print(c("-" * 52, DIM))
@@ -503,7 +513,7 @@ def main(argv=None):
             info_hosts = f"{len(all_reports)} alvos"
         print(f"{c('hosts:', B)} {info_hosts}")
         linha_final = f"{c('portas abertas:', B)} {c(str(total_open), GRN)}"
-        if total_unkn > 0:
+        if not args.open_only and total_unkn > 0:
             linha_final += f"  {c(str(total_unkn) + ' indeterminadas', YEL)}"
         linha_final += f"  {c(f'({dt_global:.2f}s)', DIM)}"
         print(linha_final)

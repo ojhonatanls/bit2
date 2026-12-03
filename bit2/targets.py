@@ -151,11 +151,8 @@ def discover_hosts(targets, timeout, threads, ports=None):
         for fut in as_completed(futs):
             label, ip = futs[fut]
             done += 1
-            try:
-                if fut.result():
-                    vivos.append((label, ip))
-            except Exception:
-                pass
+            if fut.result():
+                vivos.append((label, ip))
             if sys.stderr.isatty():
                 sys.stderr.write(f"{CLR_LINE}{c('[disc]', DIM)} {done}/{total}")
                 sys.stderr.flush()

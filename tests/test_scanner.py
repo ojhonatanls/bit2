@@ -4,6 +4,8 @@ import errno
 import socket
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from bit2.scanner import classify_tcp_error, identify, scan_port
 
 
@@ -132,10 +134,29 @@ class TestScanPort:
         instance.connect_ex.side_effect = socket.error("boom")
         mock_socket.return_value = instance
 
-        r = scan_port("localhost", "127.0.0.1", 22, 0.5, service_detect=False)
+        with pytest.raises(OSError, match="boom"):
+            scan_port("localhost", "127.0.0.1", 22, 0.5, service_detect=False)
 
-        # erro desconhecido eh tratado como filtered (nao arriscamos dizer closed)
-        assert r["state"] == "filtered"
+    @patch("bit2.scanner.socket.socket")
+    def test_erro_local_de_file_descriptor_nao_vira_filtered(self, mock_socket):
+        instance = MagicMock()
+        instance.connect_ex.return_value = errno.EMFILE
+        mock_socket.return_value = instance
+
+        with pytest.raises(OSError) as exc:
+            scan_port("localhost", "127.0.0.1", 22, 0.5, service_detect=False)
+
+        assert exc.value.errno == errno.EMFILE
+
+    @patch("bit2.scanner.socket.socket")
+    def test_oserror_de_conexao_com_errno_e_classificado(self, mock_socket):
+        instance = MagicMock()
+        instance.connect_ex.side_effect = OSError(errno.ECONNREFUSED, "refused")
+        mock_socket.return_value = instance
+
+        result = scan_port("localhost", "127.0.0.1", 22, 0.5, service_detect=False)
+
+        assert result["state"] == "closed"
 
     @patch("bit2.scanner.socket.socket")
     def test_retry_em_filtered(self, mock_socket):

@@ -1,6 +1,13 @@
 import pytest
 
-from bit2.cli import _choose_ports, _load_lines, _save_json, build_parser, main
+from bit2.cli import (
+    _choose_ports,
+    _load_lines,
+    _save_json,
+    build_parser,
+    main,
+    scan_single_target,
+)
 from bit2.signatures import UDP_TOP_PORTS
 
 
@@ -72,3 +79,101 @@ def test_ipv6_literal_mostra_erro_da_cli(capsys):
         main(["--top", "::1"])
 
     assert "IPv6 nao e suportado" in capsys.readouterr().err
+
+
+def test_open_only_suprime_contagens_nao_abertas_mesmo_com_verbose(monkeypatch, capsys):
+    states = {80: "open", 81: "filtered", 82: "closed"}
+
+    def fake_dispatch(job):
+        return {
+            "port": job[3],
+            "proto": "tcp",
+            "state": states[job[3]],
+            "service": None,
+            "banner": None,
+            "confidence": 0.0,
+        }
+
+    monkeypatch.setattr("bit2.cli._dispatch", fake_dispatch)
+    args = build_parser().parse_args(
+        ["--no-color", "--open-only", "--verbose", "-p", "80,81,82", "127.0.0.1"]
+    )
+    jobs = [("tcp", "127.0.0.1", "127.0.0.1", port, args.timeout, False, 0) for port in states]
+
+    scan_single_target("127.0.0.1", "127.0.0.1", jobs, args, "tcp", True)
+
+    output = capsys.readouterr().out
+    assert "80/tcp" in output
+    assert "81/tcp" not in output
+    assert "82/tcp" not in output
+    assert "filtradas" not in output
+    assert "fechadas" not in output
+
+
+def test_socket_failure_exibe_erro_sem_traceback(monkeypatch, capsys):
+    def fail_dispatch(_job):
+        raise OSError("socket limit reached")
+
+    monkeypatch.setattr("bit2.cli._dispatch", fail_dispatch)
+    with pytest.raises(SystemExit) as exc:
+        main(["--no-color", "-p", "80", "127.0.0.1"])
+
+    assert exc.value.code == 1
+    error = capsys.readouterr().err
+    assert "falha de socket durante o scan" in error
+    assert "Traceback" not in error
+
+
+def test_multi_target_open_only_esconde_status_nao_abertos(monkeypatch, capsys):
+    states = {"127.0.0.1": "open|filtered", "127.0.0.2": "closed"}
+    monkeypatch.setattr(
+        "bit2.cli.parse_targets",
+        lambda _spec: [("127.0.0.1", "127.0.0.1"), ("127.0.0.2", "127.0.0.2")],
+    )
+
+    def fake_dispatch(job):
+        return {
+            "port": job[3],
+            "proto": "tcp",
+            "state": states[job[2]],
+            "service": None,
+            "banner": None,
+            "confidence": 0.0,
+        }
+
+    monkeypatch.setattr("bit2.cli._dispatch", fake_dispatch)
+    main(
+        [
+            "--no-color",
+            "--open-only",
+            "--verbose",
+            "--skip-discovery",
+            "-p",
+            "80",
+            "192.0.2.1,192.0.2.2",
+        ]
+    )
+
+    output = capsys.readouterr().out
+    assert "indeterminadas" not in output
+    assert "fechadas" not in output
+    assert "filtradas" not in output
+
+
+def test_discovery_socket_failure_is_reported_without_traceback(monkeypatch, capsys):
+    monkeypatch.setattr(
+        "bit2.cli.parse_targets",
+        lambda _spec: [("127.0.0.1", "127.0.0.1"), ("127.0.0.2", "127.0.0.2")],
+    )
+
+    def fail_discovery(*_args):
+        raise OSError("socket limit reached")
+
+    monkeypatch.setattr("bit2.cli.discover_hosts", fail_discovery)
+    with pytest.raises(SystemExit) as exc:
+        main(["--no-color", "-p", "80", "192.0.2.1,192.0.2.2"])
+
+    assert exc.value.code == 1
+    error = capsys.readouterr().err
+    assert "falha de socket durante host discovery" in error
+    assert "Traceback" not in error
