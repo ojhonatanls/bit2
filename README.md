@@ -110,6 +110,17 @@ python3 -m py_compile bit2.py bit2/*.py
 
 ## Uso
 
+### Interface gráfica para relatórios
+
+`app.py` abre uma interface local para visualizar relatórios JSON criados pelo
+`--json` e comparar dois arquivos existentes. Ela não inicia nem controla scans.
+É necessário ter Tkinter instalado; em algumas distribuições Linux ele vem em
+um pacote separado (por exemplo, `python3-tk`).
+
+```bash
+python3 app.py
+```
+
 ### Sintaxe básica
 
 ```
