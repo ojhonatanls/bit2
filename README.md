@@ -438,27 +438,6 @@ Configuração em [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ---
 
-## Roadmap
-
-- [x] CIDR + range de IP + lista de alvos
-- [x] Host discovery TCP
-- [x] UDP scan básico
-- [x] Output XML (nmap-like)
-- [x] Output grep
-- [x] Testes unitários com `pytest`
-- [x] Testes de integração com servidor local
-- [x] CI via GitHub Actions
-- [x] Classificação TCP precisa (`open`/`closed`/`filtered`)
-- [x] Retry em timeout (`--retry N`)
-- [ ] Timing templates (`-T0` a `-T5`)
-- [ ] SYN scan opcional (requer root)
-- [ ] Fingerprint de OS via TTL e TCP window size
-- [ ] Scheduler global multi-host (paralelismo entre hosts)
-- [ ] IPv6
-- [ ] Publicação no PyPI
-- [ ] Release automatizado
----
-
 ## Aviso legal
 
 `bit2` é uma ferramenta de reconhecimento. **Só use em redes que você possui ou tem autorização explícita por escrito para escanear.** Escanear redes de terceiros sem permissão é crime em diversas jurisdições (no Brasil, enquadra-se na Lei 12.737/2012 — "Lei Carolina Dieckmann" — e no Marco Civil da Internet).
