@@ -69,7 +69,7 @@ Isso instala o comando `bit2` no seu PATH (usa o `pyproject.toml`).
 Se não quiser usar pip:
 
 ```bash
-git clone https://github.com/beaverbit/bit2.git
+git clone https://github.com/ojhonatanls/bit2.git
 cd bit2
 # torna o wrapper executavel
 chmod +x bit2.sh
@@ -353,7 +353,7 @@ XML é pra consumo por ferramentas, não debug humano. Portas `closed` e `filter
 ### Setup do ambiente
 
 ```bash
-git clone https://github.com/beaverbit/bit2.git
+git clone https://github.com/ojhonatanls/bit2.git
 cd bit2
 chmod +x bit2.sh
 python3 -m venv .venv
