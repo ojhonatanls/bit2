@@ -104,6 +104,14 @@ class TestParseTargets:
         with pytest.raises(ValueError, match="limite de 4096"):
             parse_targets("0.0.0.0/0")
 
+    def test_limite_exato_de_alvos(self):
+        ips = [f"10.0.{index // 256}.{index % 256}" for index in range(4096)]
+        spec = ",".join(ips)
+
+        assert len(parse_targets(spec)) == 4096
+        with pytest.raises(ValueError, match="limite de 4096"):
+            parse_targets(spec + ",10.0.16.0")
+
     def test_cidr_ipv6_rejeitado(self):
         with pytest.raises(ValueError, match="IPv6 nao e suportado"):
             parse_targets("::1/128")
@@ -171,3 +179,22 @@ def test_host_discovery_trata_oserror_connection_refused_como_host_vivo(monkeypa
 
     monkeypatch.setattr("bit2.scanner.socket.socket", lambda *_args: FakeSocket())
     assert probe_host("127.0.0.1", [80], 0.1) is True
+
+
+@pytest.mark.parametrize("error_number", [errno.EMFILE, errno.ENOBUFS, errno.EADDRNOTAVAIL])
+def test_host_discovery_propaga_erro_local_retornado_por_connect_ex(monkeypatch, error_number):
+    class FakeSocket:
+        def settimeout(self, _timeout):
+            pass
+
+        def connect_ex(self, _address):
+            return error_number
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr("bit2.scanner.socket.socket", lambda *_args: FakeSocket())
+    with pytest.raises(OSError) as exc:
+        probe_host("127.0.0.1", [80], 0.1)
+
+    assert exc.value.errno == error_number

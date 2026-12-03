@@ -2,6 +2,7 @@
 # argumentos, orquestracao e print final
 
 import argparse
+import errno
 import json
 import math
 import os
@@ -97,7 +98,7 @@ def print_progress(done, total, start, prefixo="scan", width=30):
     pct = done / total if total else 0
     cheio = int(width * pct)
     barra = "#" * cheio + "-" * (width - cheio)
-    dt = time.time() - start
+    dt = time.monotonic() - start
     eta = (dt / done * (total - done)) if done else 0
     msg = (
         CLR_LINE
@@ -139,7 +140,7 @@ def scan_single_target(host, ip, jobs, args, proto_label, human_output):
     if human_output:
         print_header(host, ip, rdns, len(jobs), args.threads, args.timeout, proto_label)
 
-    t0 = time.time()
+    t0 = time.monotonic()
     results = []
     total = len(jobs)
     done = 0
@@ -154,8 +155,14 @@ def scan_single_target(host, ip, jobs, args, proto_label, human_output):
     )
 
     with ThreadPoolExecutor(max_workers=args.threads) as ex:
-        futs = {ex.submit(_dispatch, j): j for j in jobs}
+        futs = {}
         try:
+            try:
+                for job in jobs:
+                    futs[ex.submit(_dispatch, job)] = job
+            except RuntimeError as exc:
+                raise OSError(errno.EAGAIN, "nao foi possivel iniciar threads para o scan") from exc
+
             for fut in as_completed(futs):
                 r = fut.result()
                 results.append(r)
@@ -178,8 +185,14 @@ def scan_single_target(host, ip, jobs, args, proto_label, human_output):
                 elif show_progress:
                     print_progress(done, total, t0)
         except KeyboardInterrupt:
+            for future in futs:
+                future.cancel()
             if show_progress or (human_output and args.live and sys.stderr.isatty()):
                 clear_progress()
+            raise
+        except Exception:
+            for future in futs:
+                future.cancel()
             raise
 
     if show_progress or (human_output and args.live and sys.stderr.isatty() and not args.no_progress):
@@ -197,7 +210,7 @@ def scan_single_target(host, ip, jobs, args, proto_label, human_output):
                 print_result(r)
 
     n_open, n_unkn, n_closed, n_filt = _split_counts(results)
-    dt = time.time() - t0
+    dt = time.monotonic() - t0
 
     if human_output:
         print(c("-" * 52, DIM))
@@ -464,7 +477,7 @@ def main(argv=None):
     proto_label = "tcp+udp" if (tcp_ports and udp_ports) else ("udp" if udp_ports else "tcp")
 
     all_reports = []
-    t_global = time.time()
+    t_global = time.monotonic()
 
     try:
         for idx, (label, ip) in enumerate(targets, 1):
@@ -477,10 +490,10 @@ def main(argv=None):
         print(c("\n[!] abortado", YEL), file=sys.stderr)
         sys.exit(130)
     except OSError as exc:
-        print(c(f"erro: falha de socket durante o scan: {exc}", RED), file=sys.stderr)
+        print(c(f"erro: falha local durante o scan: {exc}", RED), file=sys.stderr)
         sys.exit(1)
 
-    dt_global = time.time() - t_global
+    dt_global = time.monotonic() - t_global
 
     if multi and human_output:
         print()

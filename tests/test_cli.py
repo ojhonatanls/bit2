@@ -6,6 +6,7 @@ from bit2.cli import (
     _save_json,
     build_parser,
     main,
+    print_progress,
     scan_single_target,
 )
 from bit2.signatures import UDP_TOP_PORTS
@@ -15,6 +16,98 @@ from bit2.signatures import UDP_TOP_PORTS
 def test_threads_precisam_ser_inteiras_positivas(value):
     with pytest.raises(SystemExit):
         build_parser().parse_args(["-t", value, "127.0.0.1"])
+
+
+def test_progress_usa_clock_monotonico(monkeypatch, capsys):
+    monkeypatch.setattr("bit2.cli.time.time", lambda: 1000.0)
+    monkeypatch.setattr("bit2.cli.time.monotonic", lambda: 12.0)
+
+    print_progress(done=1, total=2, start=10.0)
+
+    assert "  2.0s" in capsys.readouterr().err
+
+
+def test_scan_single_target_processa_lote_grande_sem_perdas(monkeypatch):
+    states = ("open", "closed", "filtered", "open|filtered")
+
+    def fake_dispatch(job):
+        return {
+            "port": job[3],
+            "proto": job[0],
+            "state": states[job[3] % len(states)],
+            "service": None,
+            "banner": None,
+            "confidence": 0.0,
+        }
+
+    monkeypatch.setattr("bit2.cli._dispatch", fake_dispatch)
+    args = build_parser().parse_args(["-t", "32", "-p", "1-5000", "127.0.0.1"])
+    jobs = [("tcp", "127.0.0.1", "127.0.0.1", port, args.timeout, False, 0) for port in range(1, 5001)]
+
+    report = scan_single_target("127.0.0.1", "127.0.0.1", jobs, args, "tcp", False)
+
+    assert report["scanned"] == 5000
+    assert [result["port"] for result in report["results"]] == list(range(1, 5001))
+    assert report["open"] + report["closed"] + report["filtered"] + report["open_filtered"] == 5000
+
+
+@pytest.mark.parametrize("failure_point", ["worker", "wait", "submit"])
+def test_scan_cancela_jobs_pendentes_apos_falha_ou_interrupcao(monkeypatch, failure_point):
+    class FakeFuture:
+        def __init__(self, should_fail):
+            self.should_fail = should_fail
+            self.cancelled = False
+
+        def result(self):
+            if self.should_fail:
+                raise OSError("resource failure")
+
+        def cancel(self):
+            self.cancelled = True
+
+    class FakeExecutor:
+        instance = None
+
+        def __init__(self, max_workers):
+            self.futures = []
+            FakeExecutor.instance = self
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def submit(self, *_args):
+            if failure_point == "submit" and self.futures:
+                raise KeyboardInterrupt
+            future = FakeFuture(should_fail=failure_point == "worker" and not self.futures)
+            self.futures.append(future)
+            return future
+
+    def interrupt_wait(_futures):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("bit2.cli.ThreadPoolExecutor", FakeExecutor)
+    if failure_point in ("wait", "submit"):
+        monkeypatch.setattr("bit2.cli.as_completed", interrupt_wait)
+        expected_error = KeyboardInterrupt
+    else:
+        monkeypatch.setattr(
+            "bit2.cli.as_completed",
+            lambda futures: iter([next(iter(futures))]),
+        )
+        expected_error = OSError
+
+    args = build_parser().parse_args(["-t", "1", "-p", "80,81,82", "127.0.0.1"])
+    jobs = [("tcp", "127.0.0.1", "127.0.0.1", port, args.timeout, False, 0) for port in (80, 81, 82)]
+
+    with pytest.raises(expected_error):
+        scan_single_target("127.0.0.1", "127.0.0.1", jobs, args, "tcp", False)
+
+    expected_submissions = 1 if failure_point == "submit" else 3
+    assert len(FakeExecutor.instance.futures) == expected_submissions
+    assert all(future.cancelled for future in FakeExecutor.instance.futures)
 
 
 @pytest.mark.parametrize("value", ["0", "-0.5", "nan", "inf", "-inf", "abc"])
@@ -120,7 +213,39 @@ def test_socket_failure_exibe_erro_sem_traceback(monkeypatch, capsys):
 
     assert exc.value.code == 1
     error = capsys.readouterr().err
-    assert "falha de socket durante o scan" in error
+    assert "falha local durante o scan" in error
+    assert "Traceback" not in error
+
+
+def test_interrupcao_do_scan_retorna_codigo_130(monkeypatch, capsys):
+    def interrupt_scan(*_args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("bit2.cli.scan_single_target", interrupt_scan)
+    with pytest.raises(SystemExit) as exc:
+        main(["--no-color", "-p", "80", "127.0.0.1"])
+
+    assert exc.value.code == 130
+    assert "abortado" in capsys.readouterr().err
+
+
+def test_falha_ao_criar_worker_e_retorno_claro(monkeypatch, capsys):
+    def fail_thread_start(_thread):
+        raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr("threading.Thread.start", fail_thread_start)
+    monkeypatch.setattr(
+        "bit2.cli._dispatch",
+        lambda _job: pytest.fail("nao deve executar job se worker nao iniciar"),
+    )
+
+    with pytest.raises(SystemExit) as exc:
+        main(["--no-color", "-p", "80", "127.0.0.1"])
+
+    assert exc.value.code == 1
+    error = capsys.readouterr().err
+    assert "falha local durante o scan" in error
+    assert "threads para o scan" in error
     assert "Traceback" not in error
 
 

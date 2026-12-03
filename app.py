@@ -243,7 +243,7 @@ def cli_fallback(argv=None):
 
 
 def main(argv=None):
-    if tk is None:
+    if tk is None or argv:
         return cli_fallback(argv)
     try:
         root = tk.Tk()
@@ -256,4 +256,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

@@ -193,6 +193,8 @@ def probe_host(ip, ports, timeout):
                 reset_errno is not None and code == reset_errno
             ):
                 return True
+            if is_local_socket_error(code):
+                raise OSError(code, os.strerror(code))
         except socket.timeout:
             pass
         except OSError as exc:

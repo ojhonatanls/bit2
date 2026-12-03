@@ -173,6 +173,31 @@ def test_modo_terminal_ler_relatorio_sem_tkinter(monkeypatch, tmp_path, capsys):
     assert "HTTPS" in output
 
 
+def test_modo_terminal_explicito_funciona_com_tk_disponivel(monkeypatch, tmp_path, capsys):
+    class FakeTk:
+        class TclError(Exception):
+            pass
+
+        @staticmethod
+        def Tk():
+            raise AssertionError("a interface gráfica nao deve ser iniciada")
+
+    monkeypatch.setattr(app, "tk", FakeTk)
+    report = tmp_path / "scan.json"
+    report.write_text(
+        json.dumps(
+            {
+                "ip": "192.0.2.1",
+                "results": [{"port": 80, "proto": "tcp", "state": "open"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert app.main([str(report)]) == 0
+    assert "80" in capsys.readouterr().out
+
+
 def test_modo_terminal_compara_relatorios(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(app, "tk", None)
     previous = tmp_path / "previous.json"

@@ -64,7 +64,8 @@ python3 app.py
 O visualizador usa Tkinter, que acompanha muitas instalações do Python. Se não
 estiver disponível no Linux, instale o pacote correspondente à distribuição,
 por exemplo `python3-tk` no Debian/Ubuntu ou `python3-tkinter` no Fedora.
-Sem Tkinter, também é possível exibir e comparar relatórios pelo terminal:
+Também é possível exibir e comparar relatórios pelo terminal, sem abrir a
+janela (inclusive em ambientes sem Tkinter):
 
 ```bash
 python3 app.py scan.json
