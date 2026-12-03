@@ -6,21 +6,11 @@
 ![Python](https://img.shields.io/badge/python-3.8%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
----
-
-## Sobre
+### Sobre
 
 `bit2` é um scanner de rede inspirado no `nmap`, construído do zero usando apenas a biblioteca padrão do Python. O objetivo é ser uma alternativa leve para reconhecimento rápido de rede, com foco em:
 
-- **Zero dependências** — só `stdlib`, roda em qualquer máquina com Python 3.8+
-- **CLI-first** — comandos diretos por flags, sem arquivo de configuração
-- **Visualizador offline** — GUI opcional para abrir e comparar relatórios JSON; não inicia scans
-- **Multi-protocolo** — TCP connect scan e UDP scan
-- **Classificação precisa** — `open` / `closed` / `filtered` (alinhado com nmap)
-- **Output flexível** — tabela colorida, XML (nmap-like), grep ou JSON
-- **Scan concorrente** — varredura paralela via `ThreadPoolExecutor`
-
-Foi escrito como exercício de sistemas + redes, e acabou virando uma ferramenta que uso no dia a dia.
+Foi escrito por vícios dos meus dedos em manias que eu tinha sempre que usava o nmap. Só isso.
 
 ---
 
