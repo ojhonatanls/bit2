@@ -5,9 +5,9 @@
 
 ### Sobre
 
-`bit2` é um scanner de rede inspirado no `nmap`, construído do zero usando apenas a biblioteca padrão do Python. O objetivo é ser uma alternativa leve para reconhecimento rápido de rede, com foco em:
+`bit2` é um scanner de rede inspirado no `nmap`, construído do zero usando apenas a biblioteca padrão do Python. O objetivo é ser uma alternativa leve para reconhecimento rápido de rede.
 
-Foi escrito por vícios dos meus dedos em manias que eu tinha sempre que usava o nmap. Só isso.
+Foi escrito por vícios dos meus dedos em manias que eu tinha sempre que usava o nmap, além de uma organização visual que seja confortável para os meus olhos. Só isso.
 
 ---
 
@@ -18,13 +18,14 @@ Foi escrito por vícios dos meus dedos em manias que eu tinha sempre que usava o
 - Python 3.8 ou superior
 - Nenhum pacote externo
 
-### Setup via pip (recomendado)
+### Setup via pip e ferramentas necessárias para execução:
 
 ```bash
 git clone https://github.com/ojhonatanls/bit2.git
 cd bit2
 python3 -m venv venv
 source venv/bin/activate
+sudo dnf install python3-tkinter
 pip install -e .
 ```
 
