@@ -57,6 +57,14 @@ class TestParseTargets:
     def test_cidr_slash32(self):
         result = parse_targets("10.0.0.1/32")
         assert len(result) == 1
+        assert result == [("10.0.0.1", "10.0.0.1")]
+
+    def test_cidr_slash31_contem_os_dois_hosts(self):
+        result = parse_targets("10.0.0.0/31")
+        assert result == [
+            ("10.0.0.0", "10.0.0.0"),
+            ("10.0.0.1", "10.0.0.1"),
+        ]
 
     def test_range_ip_completo(self):
         result = parse_targets("10.0.0.1-10.0.0.3")
@@ -91,3 +99,7 @@ class TestParseTargets:
     def test_cidr_ipv6_rejeitado(self):
         with pytest.raises(ValueError, match="IPv6 nao e suportado"):
             parse_targets("::1/128")
+
+    def test_ipv6_literal_rejeitado(self):
+        with pytest.raises(ValueError, match="IPv6 nao e suportado"):
+            parse_targets("::1")

@@ -479,6 +479,10 @@ def main(argv=None):
                 filtered_report["results"] = [
                     r for r in report["results"] if r["state"] == "open"
                 ]
+                filtered_report["open"] = len(filtered_report["results"])
+                filtered_report["open_filtered"] = 0
+                filtered_report["closed"] = 0
+                filtered_report["filtered"] = 0
                 json_reports.append(filtered_report)
         payload = {
             "targets": len(json_reports),

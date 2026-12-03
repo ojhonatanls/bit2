@@ -41,6 +41,16 @@ def parse_targets(spec):
         chunk = chunk.strip()
         if not chunk:
             continue
+        try:
+            literal = ipaddress.ip_address(chunk)
+        except ValueError:
+            literal = None
+        if literal is not None:
+            if literal.version != 4:
+                raise ValueError("IPv6 nao e suportado; informe alvos IPv4")
+            _check_target_capacity(len(targets), 1)
+            targets.append((str(literal), str(literal)))
+            continue
         # tenta CIDR primeiro (tem barra)
         if "/" in chunk:
             try:
@@ -50,9 +60,20 @@ def parse_targets(spec):
             if net is not None:
                 if net.version != 4:
                     raise ValueError("IPv6 nao e suportado; informe alvos IPv4")
-                count = net.num_addresses if net.prefixlen >= 31 else net.num_addresses - 2
+                if net.prefixlen == 32:
+                    count = 1
+                elif net.prefixlen == 31:
+                    count = 2
+                else:
+                    count = net.num_addresses - 2
                 _check_target_capacity(len(targets), count)
-                for ip in net.hosts():
+                if net.prefixlen == 32:
+                    ips = [net.network_address]
+                elif net.prefixlen == 31:
+                    ips = list(net)
+                else:
+                    ips = list(net.hosts())
+                for ip in ips:
                     targets.append((str(ip), str(ip)))
                 continue
         # tenta range tipo 10.0.0.1-10.0.0.20

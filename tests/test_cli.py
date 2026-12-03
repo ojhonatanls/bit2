@@ -65,3 +65,10 @@ def test_udp_e_tcp_com_portas_explicitas():
     tcp_ports, udp_ports = _choose_ports(args, [53, 80])
     assert tcp_ports == [53, 80]
     assert udp_ports == [53, 80]
+
+
+def test_ipv6_literal_mostra_erro_da_cli(capsys):
+    with pytest.raises(SystemExit):
+        main(["--top", "::1"])
+
+    assert "IPv6 nao e suportado" in capsys.readouterr().err
