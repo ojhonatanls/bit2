@@ -63,6 +63,8 @@ Foi escrito como exercício de sistemas + redes, e acabou virando uma ferramenta
 ```bash
 git clone https://github.com/ojhonatanls/bit2.git
 cd bit2
+python3 -m venv venv
+source venv/bin/activate
 pip install -e .
 ```
 
