@@ -10,6 +10,13 @@ from .colors import CLR_LINE, DIM, GRN, YEL, c
 from .scanner import probe_host
 from .signatures import DISCOVERY_PORTS
 
+MAX_TARGETS = 4096
+
+
+def _check_target_capacity(current, additional):
+    if current + additional > MAX_TARGETS:
+        raise ValueError(f"limite de {MAX_TARGETS} alvos por execucao excedido")
+
 
 def resolve(host):
     # resolve host pra ip, aceita ip direto tbm
@@ -38,11 +45,16 @@ def parse_targets(spec):
         if "/" in chunk:
             try:
                 net = ipaddress.ip_network(chunk, strict=False)
+            except ValueError:
+                net = None
+            if net is not None:
+                if net.version != 4:
+                    raise ValueError("IPv6 nao e suportado; informe alvos IPv4")
+                count = net.num_addresses if net.prefixlen >= 31 else net.num_addresses - 2
+                _check_target_capacity(len(targets), count)
                 for ip in net.hosts():
                     targets.append((str(ip), str(ip)))
                 continue
-            except ValueError:
-                pass
         # tenta range tipo 10.0.0.1-10.0.0.20
         if "-" in chunk and chunk.count(".") >= 3:
             try:
@@ -54,19 +66,24 @@ def parse_targets(spec):
                 else:
                     base = str(start).rsplit(".", 1)[0]
                     end = ipaddress.ip_address(f"{base}.{b.strip()}")
+            except ValueError:
+                start = end = None
+            if start is not None:
+                if start.version != 4 or end.version != 4:
+                    raise ValueError("ranges IPv6 nao sao suportados; informe alvos IPv4")
                 cur = int(start)
                 fim = int(end)
                 if cur > fim:
                     cur, fim = fim, cur
+                _check_target_capacity(len(targets), fim - cur + 1)
                 for n in range(cur, fim + 1):
                     ip = str(ipaddress.ip_address(n))
                     targets.append((ip, ip))
                 continue
-            except ValueError:
-                pass
         # senao trata como host unico (dominio ou ip)
         ip = resolve(chunk)
         if ip:
+            _check_target_capacity(len(targets), 1)
             targets.append((chunk, ip))
         else:
             print(c(f"aviso: nao resolveu {chunk}, pulando", YEL), file=sys.stderr)
@@ -85,7 +102,10 @@ def parse_ports(spec):
             a, b = int(a), int(b)
             if a > b:
                 a, b = b, a
-            ports.update(range(a, b + 1))
+            start = max(a, 1)
+            end = min(b, 65535)
+            if start <= end:
+                ports.update(range(start, end + 1))
         else:
             ports.add(int(chunk))
     return sorted(p for p in ports if 0 < p < 65536)

@@ -124,6 +124,7 @@ O `<host>` aceita:
 - Range de IP: `10.0.0.1-10.0.0.20`
 - Lista com vírgula: `10.0.0.1,10.0.0.5,scanme.nmap.org`
 - Mix de tudo acima
+- Até 4096 alvos IPv4 por execução; IPv6 não é suportado
 
 ### Exemplos
 
@@ -240,8 +241,8 @@ Formato: `ip:porta:proto:estado:servico:confidence:banner`
 | `--top-udp` | Força a top UDP | — |
 | `-sU, --udp` | Ativa modo UDP (só UDP, por padrão) | off |
 | `--also-tcp` | Com `-sU`, escaneia TCP também | off |
-| `-t, --threads` | Threads concorrentes | `100` |
-| `-T, --timeout` | Timeout por porta em segundos | `1.5` |
+| `-t, --threads` | Threads concorrentes (inteiro maior que zero) | `100` |
+| `-T, --timeout` | Timeout finito por porta em segundos, maior que zero | `1.5` |
 | `--retry N` | Tentativas extras em portas `filtered` | `0` |
 | `-sV, --service` | Banner grabbing + detecção de serviço | off |
 | `--json FILE` | Salva resultado em JSON | — |

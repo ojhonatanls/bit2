@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import math
 import os
 import sys
 import time
@@ -22,6 +23,26 @@ from .targets import (
 )
 from .udp import scan_udp_port
 from . import output as out_fmt
+
+
+def _positive_int(value):
+    try:
+        parsed = int(value)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError("deve ser um numero inteiro") from e
+    if parsed <= 0:
+        raise argparse.ArgumentTypeError("deve ser maior que zero")
+    return parsed
+
+
+def _positive_finite_float(value):
+    try:
+        parsed = float(value)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError("deve ser um numero") from e
+    if not math.isfinite(parsed) or parsed <= 0:
+        raise argparse.ArgumentTypeError("deve ser um numero finito maior que zero")
+    return parsed
 
 
 def print_header(host, ip, rdns, ports_count, threads, timeout, proto="tcp"):
@@ -211,8 +232,14 @@ def build_parser():
     ap.add_argument("--top-udp", action="store_true", help="escaneia as top UDP")
     ap.add_argument("-sU", "--udp", action="store_true", help="habilita scan UDP (so UDP)")
     ap.add_argument("--also-tcp", action="store_true", help="com -sU, escaneia TCP tambem")
-    ap.add_argument("-t", "--threads", type=int, default=100, help="threads (default 100)")
-    ap.add_argument("-T", "--timeout", type=float, default=1.5, help="timeout em segundos (default 1.5)")
+    ap.add_argument("-t", "--threads", type=_positive_int, default=100, help="threads maiores que zero (default 100)")
+    ap.add_argument(
+        "-T",
+        "--timeout",
+        type=_positive_finite_float,
+        default=1.5,
+        help="timeout finito maior que zero em segundos (default 1.5)",
+    )
     ap.add_argument("--retry", type=int, default=0, metavar="N", help="tentativas extras em portas filtered (default 0)")
     ap.add_argument("-sV", "--service", action="store_true", help="detecta servico/banner")
     ap.add_argument("--json", dest="json_out", metavar="FILE", help="salva resultado em json")
@@ -235,6 +262,19 @@ def _load_lines(path):
     except FileNotFoundError:
         print(c(f"erro: arquivo nao encontrado: {path}", RED), file=sys.stderr)
         sys.exit(1)
+    except (OSError, UnicodeError) as e:
+        print(c(f"erro: nao foi possivel ler arquivo {path}: {e}", RED), file=sys.stderr)
+        sys.exit(1)
+
+
+def _save_json(path, payload):
+    try:
+        with open(path, "w") as f:
+            json.dump(payload, f, indent=2)
+    except (OSError, UnicodeError) as e:
+        print(c(f"erro: nao foi possivel salvar JSON em {path}: {e}", RED), file=sys.stderr)
+        sys.exit(1)
+    print(f"{c('json salvo em:', B)} {path}", file=sys.stderr)
 
 
 def _resolve_port_source(args):
@@ -312,7 +352,11 @@ def main(argv=None):
         print(c("erro: nenhum alvo passado (host ou --target-file)", RED), file=sys.stderr)
         sys.exit(1)
 
-    targets = parse_targets(raw)
+    try:
+        targets = parse_targets(raw)
+    except ValueError as e:
+        print(c(f"erro: {e}", RED), file=sys.stderr)
+        sys.exit(1)
     if not targets:
         print(c(f"erro: nenhum alvo valido em '{raw}'", RED), file=sys.stderr)
         sys.exit(1)
@@ -330,11 +374,14 @@ def main(argv=None):
         )
 
     discovery_ports = None
-    if args.discovery_ports:
+    if args.discovery_ports is not None:
         try:
             discovery_ports = parse_port_list(args.discovery_ports)
         except ValueError:
             print(c("erro: --discovery-ports invalido", RED), file=sys.stderr)
+            sys.exit(1)
+        if not discovery_ports:
+            print(c("erro: --discovery-ports nao contem nenhuma porta valida", RED), file=sys.stderr)
             sys.exit(1)
 
     if multi and not args.skip_discovery:
@@ -427,9 +474,7 @@ def main(argv=None):
         }
         if len(all_reports) == 1:
             payload = all_reports[0]
-        with open(args.json_out, "w") as f:
-            json.dump(payload, f, indent=2)
-        print(f"{c('json salvo em:', B)} {args.json_out}", file=sys.stderr)
+        _save_json(args.json_out, payload)
 
 
 if __name__ == "__main__":

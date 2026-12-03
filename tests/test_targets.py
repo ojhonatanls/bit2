@@ -41,6 +41,12 @@ class TestParsePorts:
         with pytest.raises(ValueError):
             parse_ports("80,abc,443")
 
+    def test_range_fora_do_limite_nao_expande(self):
+        assert parse_ports("65536-999999999999999999999999999999") == []
+
+    def test_range_limitado_as_portas_validas(self):
+        assert parse_ports("65534-65537") == [65534, 65535]
+
 
 class TestParseTargets:
     def test_cidr_30(self):
@@ -77,3 +83,11 @@ class TestParseTargets:
     def test_cidr_invalido_ignorado(self):
         result = parse_targets("999.999.999.999/33")
         assert result == []
+
+    def test_cidr_muito_grande_rejeitado(self):
+        with pytest.raises(ValueError, match="limite de 4096"):
+            parse_targets("0.0.0.0/0")
+
+    def test_cidr_ipv6_rejeitado(self):
+        with pytest.raises(ValueError, match="IPv6 nao e suportado"):
+            parse_targets("::1/128")
