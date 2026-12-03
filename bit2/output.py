@@ -17,6 +17,21 @@ def is_open(r):
     return r.get("state") == "open"
 
 
+def sanitize_terminal(value):
+    return "".join(char if char.isprintable() else " " for char in str(value))
+
+
+def _sanitize_xml(value):
+    return "".join(
+        char
+        for char in str(value)
+        if char in "\t\n\r"
+        or 0x20 <= ord(char) <= 0xD7FF
+        or 0xE000 <= ord(char) <= 0xFFFD
+        or 0x10000 <= ord(char) <= 0x10FFFF
+    )
+
+
 def fmt_normal_header(host, ip, rdns, ports_count, threads, timeout, proto):
     linhas = []
     linhas.append("")
@@ -47,12 +62,13 @@ def fmt_xml(reports, open_only=False):
     out.append('<!DOCTYPE nmaprun>')
     out.append(f'<nmaprun scanner="bit2" version="{__version__}" start="{ts}" args="bit2">')
     for rep in reports:
-        host_attr = sax.quoteattr(rep["ip"])
+        host_attr = sax.quoteattr(_sanitize_xml(rep["ip"]))
         out.append('  <host>')
         out.append('    <status state="up"/>')
         out.append(f'    <address addr={host_attr} addrtype="ipv4"/>')
         if rep.get("rdns"):
-            out.append(f'    <hostnames><hostname name={sax.quoteattr(rep["rdns"])}/></hostnames>')
+            name = sax.quoteattr(_sanitize_xml(rep["rdns"]))
+            out.append(f'    <hostnames><hostname name={name}/></hostnames>')
         out.append('    <ports>')
         relevant = _relevant(rep["results"])
         if open_only:
@@ -72,8 +88,8 @@ def fmt_xml(reports, open_only=False):
             out.append(f'      <port protocol="{proto}" portid="{r["port"]}">')
             out.append(f'        <state state="{state_xml}" reason="{reason}"/>')
             if r.get("service"):
-                svc_name = sax.quoteattr(r["service"].lower())
-                ver = sax.quoteattr(r.get("banner") or "")
+                svc_name = sax.quoteattr(_sanitize_xml(r["service"].lower()))
+                ver = sax.quoteattr(_sanitize_xml(r.get("banner") or ""))
                 # confidence so se nao for zero
                 conf = r.get("confidence") or 0.0
                 if conf > 0:
@@ -99,9 +115,9 @@ def fmt_grep(reports, open_only=False):
             relevant = [r for r in relevant if r["state"] == "open"]
         for r in relevant:
             proto = r.get("proto", "tcp")
-            svc = r.get("service") or ""
+            svc = sanitize_terminal(r.get("service") or "").replace(":", " ")
             conf = r.get("confidence") or 0.0
             conf_str = f"{conf:.2f}" if conf > 0 else ""
-            banner = (r.get("banner") or "").replace(":", " ").replace("\n", " ")
-            linhas.append(f"{ip}:{r['port']}:{proto}:{r['state']}:{svc}:{conf_str}:{banner}".rstrip(":"))
+            banner = sanitize_terminal(r.get("banner") or "").replace(":", " ")
+            linhas.append(f"{ip}:{r['port']}:{proto}:{r['state']}:{svc}:{conf_str}:{banner}")
     return "\n".join(linhas)

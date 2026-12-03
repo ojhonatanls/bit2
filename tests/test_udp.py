@@ -1,8 +1,11 @@
 # testes do motor UDP
 # mocka socket pra simular open / closed / open|filtered
 
+import errno
 import socket
 from unittest.mock import MagicMock, patch
+
+import pytest
 
 from bit2.udp import scan_udp_port
 
@@ -52,6 +55,38 @@ class TestScanUdpPort:
         r = scan_udp_port("127.0.0.1", 9999, 0.5, service_detect=False)
 
         assert r["state"] == "closed"
+
+    @patch("bit2.udp.socket.socket")
+    def test_erro_local_de_file_descriptor_propaga(self, mock_socket):
+        instance = MagicMock()
+        instance.connect.side_effect = OSError(errno.EMFILE, "too many open files")
+        mock_socket.return_value = instance
+
+        with pytest.raises(OSError) as exc:
+            scan_udp_port("127.0.0.1", 9999, 0.5)
+
+        assert exc.value.errno == errno.EMFILE
+
+    @patch("bit2.udp.socket.socket")
+    def test_connection_refused_durante_connect_e_fechada(self, mock_socket):
+        instance = MagicMock()
+        instance.connect.side_effect = ConnectionRefusedError()
+        mock_socket.return_value = instance
+
+        result = scan_udp_port("127.0.0.1", 9999, 0.5)
+
+        assert result["state"] == "closed"
+
+    @patch("bit2.udp.socket.socket")
+    def test_erro_local_ao_enviar_nao_e_mascarado(self, mock_socket):
+        instance = MagicMock()
+        instance.send.side_effect = OSError(errno.ENOBUFS, "no buffer space")
+        mock_socket.return_value = instance
+
+        with pytest.raises(OSError) as exc:
+            scan_udp_port("127.0.0.1", 9999, 0.5)
+
+        assert exc.value.errno == errno.ENOBUFS
 
     @patch("bit2.udp.socket.socket")
     def test_oserror_errno_111_vira_closed(self, mock_socket):

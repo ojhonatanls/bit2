@@ -1,7 +1,10 @@
 # testes de parsing de alvos e portas
 
+import errno
+
 import pytest
 
+from bit2.scanner import probe_host
 from bit2.targets import discover_hosts, parse_ports, parse_targets
 
 
@@ -117,3 +120,54 @@ def test_host_discovery_propaga_erro_de_socket(monkeypatch):
     monkeypatch.setattr("bit2.targets.probe_host", fail_probe)
     with pytest.raises(OSError, match="socket limit reached"):
         discover_hosts([("localhost", "127.0.0.1")], 1.0, 1, [80])
+
+
+@pytest.mark.parametrize(
+    "connect_result",
+    [0, errno.ECONNREFUSED, getattr(errno, "ECONNRESET", errno.ECONNREFUSED)],
+)
+def test_host_discovery_considera_conexao_aceita_ou_recusada_como_host_vivo(
+    monkeypatch, connect_result
+):
+    class FakeSocket:
+        def settimeout(self, _timeout):
+            pass
+
+        def connect_ex(self, _address):
+            return connect_result
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr("bit2.scanner.socket.socket", lambda *_args: FakeSocket())
+    assert probe_host("127.0.0.1", [80], 0.1) is True
+
+
+def test_host_discovery_nao_considera_timeout_como_host_vivo(monkeypatch):
+    class FakeSocket:
+        def settimeout(self, _timeout):
+            pass
+
+        def connect_ex(self, _address):
+            return errno.ETIMEDOUT
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr("bit2.scanner.socket.socket", lambda *_args: FakeSocket())
+    assert probe_host("192.0.2.1", [80], 0.1) is False
+
+
+def test_host_discovery_trata_oserror_connection_refused_como_host_vivo(monkeypatch):
+    class FakeSocket:
+        def settimeout(self, _timeout):
+            pass
+
+        def connect_ex(self, _address):
+            raise OSError(errno.ECONNREFUSED, "connection refused")
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr("bit2.scanner.socket.socket", lambda *_args: FakeSocket())
+    assert probe_host("127.0.0.1", [80], 0.1) is True

@@ -7,7 +7,7 @@ import errno
 import socket
 
 from .signatures import UDP_PAYLOADS
-from .scanner import identify
+from .scanner import identify, is_local_socket_error
 
 
 def _payload_for(port):
@@ -24,10 +24,7 @@ def _one_probe(ip, port, timeout, payload):
         # se nao tem payload conhecido, manda 1 byte pra provocar ICMP
         # port-unreachable em porta fechada (senao fica open|filtered)
         data_to_send = payload if payload else b"\x00"
-        try:
-            s.send(data_to_send)
-        except Exception:
-            pass
+        s.send(data_to_send)
         try:
             data = s.recv(2048)
             return "open", data
@@ -36,10 +33,20 @@ def _one_probe(ip, port, timeout, payload):
         except ConnectionRefusedError:
             return "closed", b""
         except OSError as e:
-            if getattr(e, "errno", None) == errno.ECONNREFUSED:
+            if e.errno == errno.ECONNREFUSED:
                 return "closed", b""
+            if e.errno is None or is_local_socket_error(e.errno):
+                raise
             return "open|filtered", b""
-    except Exception:
+    except socket.timeout:
+        return "open|filtered", b""
+    except ConnectionRefusedError:
+        return "closed", b""
+    except OSError as e:
+        if e.errno == errno.ECONNREFUSED:
+            return "closed", b""
+        if e.errno is None or is_local_socket_error(e.errno):
+            raise
         return "open|filtered", b""
     finally:
         try:

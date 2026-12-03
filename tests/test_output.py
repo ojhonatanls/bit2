@@ -92,6 +92,20 @@ class TestFmtXml:
         portids = [p.get("portid") for p in root.findall(".//port")]
         assert "53" not in portids
 
+    def test_xml_remove_controles_invalidos_sem_quebrar_documento(self):
+        rep = _fake_report()
+        rep["rdns"] = "host\x01name"
+        rep["results"][0]["service"] = "SSH\x1b"
+        rep["results"][0]["banner"] = "banner\x00value"
+
+        out = fmt_xml(rep)
+        root = ET.fromstring(out)
+
+        assert root.find(".//hostname").get("name") == "hostname"
+        service = root.find(".//service")
+        assert service.get("name") == "ssh"
+        assert service.get("version") == "bannervalue"
+
 
 class TestFmtGrep:
     def test_grep_so_relevantes(self):
@@ -116,3 +130,35 @@ class TestFmtGrep:
     def test_grep_dict_unico(self):
         out = fmt_grep(_fake_report())
         assert "45.33.32.156" in out
+
+    def test_grep_preserva_sete_campos_sem_service_ou_banner(self):
+        report = _fake_report()
+        report["results"] = [
+            {"port": 1234, "proto": "tcp", "state": "open", "service": None, "banner": None}
+        ]
+
+        line = fmt_grep(report)
+
+        assert line == "45.33.32.156:1234:tcp:open:::"
+        assert len(line.split(":")) == 7
+
+    def test_grep_remove_controles_e_quebras_de_linha(self):
+        report = _fake_report()
+        report["results"] = [
+            {
+                "port": 23,
+                "proto": "tcp",
+                "state": "open",
+                "service": "Telnet\x1b",
+                "banner": "first\r\nsecond\x01",
+                "confidence": 0.5,
+            }
+        ]
+
+        line = fmt_grep(report)
+
+        assert "\x1b" not in line
+        assert "\r" not in line
+        assert "\n" not in line
+        assert "\x01" not in line
+        assert len(line.split(":")) == 7

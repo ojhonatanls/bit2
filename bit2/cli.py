@@ -49,6 +49,7 @@ def _positive_finite_float(value):
 def print_header(host, ip, rdns, ports_count, threads, timeout, proto="tcp"):
     linhas = out_fmt.fmt_normal_header(host, ip, rdns, ports_count, threads, timeout, proto)
     for i, linha in enumerate(linhas):
+        linha = out_fmt.sanitize_terminal(linha)
         if i == 1:
             print(c(linha, B + CYN))
         elif linha.startswith("-"):
@@ -78,8 +79,8 @@ def print_result(r):
     else:
         cor_state = YEL
 
-    svc_txt = r.get("service") or ""
-    ver = r.get("banner") or ""
+    svc_txt = out_fmt.sanitize_terminal(r.get("service") or "")
+    ver = out_fmt.sanitize_terminal(r.get("banner") or "")
     if len(ver) > 60:
         ver = ver[:57] + "..."
 

@@ -62,6 +62,9 @@ class TestClassifyTcpError:
     def test_econnrefused_vira_closed(self):
         assert classify_tcp_error(errno.ECONNREFUSED) == "closed"
 
+    def test_econnreset_vira_closed(self):
+        assert classify_tcp_error(errno.ECONNRESET) == "closed"
+
     def test_etimedout_vira_filtered(self):
         assert classify_tcp_error(errno.ETIMEDOUT) == "filtered"
 

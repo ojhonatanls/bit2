@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from bit2.scanner import scan_port
+from bit2.scanner import probe_host, scan_port
 from bit2.udp import scan_udp_port
 
 
@@ -93,6 +93,14 @@ class UdpEchoServer:
 # -------- testes --------
 
 class TestTcpIntegration:
+    def test_discovery_recognizes_host_when_probe_port_is_closed(self):
+        temporary = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        temporary.bind(("127.0.0.1", 0))
+        closed_port = temporary.getsockname()[1]
+        temporary.close()
+
+        assert probe_host("127.0.0.1", [closed_port], 0.5) is True
+
     def test_porta_aberta_de_verdade(self):
         srv = TcpEchoServer(banner=b"SSH-2.0-IntegrationTest\n")
         try:

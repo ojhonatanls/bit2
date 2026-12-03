@@ -12,6 +12,7 @@ from .signatures import PROBES, SIGS
 # codigos de erro que significam "porta fechada" (RST veio)
 _CLOSED_ERRNOS = {
     errno.ECONNREFUSED,  # 111 no linux
+    getattr(errno, "ECONNRESET", errno.ECONNREFUSED),
 }
 
 # codigos de erro que significam "filtrado" (sem resposta, rota ruim, etc)
@@ -41,6 +42,10 @@ _LOCAL_SOCKET_ERRNOS = {
     )
 }
 _LOCAL_SOCKET_ERRNOS.discard(None)
+
+
+def is_local_socket_error(err_code):
+    return err_code in _LOCAL_SOCKET_ERRNOS
 
 
 def classify_tcp_error(err_code):
@@ -101,7 +106,7 @@ def _try_connect(ip, port, timeout):
             pass
         if exc.errno is None:
             raise
-        if exc.errno in _LOCAL_SOCKET_ERRNOS:
+        if is_local_socket_error(exc.errno):
             raise
         return exc.errno, None
     except Exception:
@@ -117,7 +122,7 @@ def _try_connect(ip, port, timeout):
         s.close()
     except Exception:
         pass
-    if code in _LOCAL_SOCKET_ERRNOS:
+    if is_local_socket_error(code):
         raise OSError(code, os.strerror(code))
     return code, None
 
@@ -182,10 +187,22 @@ def probe_host(ip, ports, timeout):
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
             s.settimeout(timeout)
-            if s.connect_ex((ip, port)) == 0:
+            code = s.connect_ex((ip, port))
+            reset_errno = getattr(errno, "ECONNRESET", None)
+            if code == 0 or code == errno.ECONNREFUSED or (
+                reset_errno is not None and code == reset_errno
+            ):
                 return True
         except socket.timeout:
             pass
+        except OSError as exc:
+            reset_errno = getattr(errno, "ECONNRESET", None)
+            if exc.errno == errno.ECONNREFUSED or (
+                reset_errno is not None and exc.errno == reset_errno
+            ):
+                return True
+            if exc.errno is None or is_local_socket_error(exc.errno):
+                raise
         finally:
             try:
                 s.close()

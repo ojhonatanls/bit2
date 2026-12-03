@@ -177,3 +177,22 @@ def test_discovery_socket_failure_is_reported_without_traceback(monkeypatch, cap
     error = capsys.readouterr().err
     assert "falha de socket durante host discovery" in error
     assert "Traceback" not in error
+
+
+def test_print_result_sanitiza_banner_para_terminal(capsys):
+    from bit2.cli import print_result
+
+    print_result(
+        {
+            "port": 22,
+            "proto": "tcp",
+            "state": "open",
+            "service": "SSH\x1b[2J",
+            "banner": "line1\r\nline2\x07",
+        }
+    )
+
+    output = capsys.readouterr().out
+    assert "\x1b" not in output
+    assert "\r" not in output
+    assert "\x07" not in output
