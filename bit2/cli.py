@@ -23,6 +23,7 @@ from .targets import (
 )
 from .udp import scan_udp_port
 from . import output as out_fmt
+from .diff import compare_reports, format_diff, load_reports
 
 
 def _positive_int(value):
@@ -249,6 +250,12 @@ def build_parser():
     ap.add_argument("--retry", type=int, default=0, metavar="N", help="tentativas extras em portas filtered (default 0)")
     ap.add_argument("-sV", "--service", action="store_true", help="detecta servico/banner")
     ap.add_argument("--json", dest="json_out", metavar="FILE", help="salva resultado em json")
+    ap.add_argument(
+        "--diff",
+        nargs=2,
+        metavar=("ANTERIOR.json", "ATUAL.json"),
+        help="compara dois relatorios JSON salvos, sem executar novo scan",
+    )
     ap.add_argument("--output", choices=["normal", "xml", "grep"], default="normal", help="formato de saida (default normal)")
     ap.add_argument("-v", "--verbose", action="store_true", help="mostra porta fechada/filtrada tbm (so no modo normal)")
     ap.add_argument("--no-color", action="store_true", help="sem cor")
@@ -334,6 +341,42 @@ def main(argv=None):
 
     if args.no_color:
         os.environ["NO_COLOR"] = "1"
+
+    if args.diff:
+        scan_options = (
+            args.host
+            or args.target_file
+            or args.ports
+            or args.port_file
+            or args.top
+            or args.top_udp
+            or args.udp
+            or args.also_tcp
+            or args.threads != 100
+            or args.timeout != 1.5
+            or args.retry != 0
+            or args.service
+            or args.json_out
+            or args.output != "normal"
+            or args.verbose
+            or args.open_only
+            or args.live
+            or args.no_progress
+            or args.skip_discovery
+            or args.discovery_ports
+        )
+        if scan_options:
+            print(c("erro: --diff e um modo offline; nao combine com opcoes de scan", RED), file=sys.stderr)
+            sys.exit(2)
+        try:
+            previous = load_reports(args.diff[0])
+            current = load_reports(args.diff[1])
+            differences = compare_reports(previous, current)
+        except ValueError as exc:
+            print(c(f"erro: {exc}", RED), file=sys.stderr)
+            sys.exit(1)
+        print(format_diff(differences))
+        return
 
     if args.retry < 0:
         print(c("erro: --retry nao pode ser negativo", RED), file=sys.stderr)

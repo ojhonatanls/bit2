@@ -155,6 +155,9 @@ bit2 --top -sV --output grep scanme.nmap.org
 # salva resultado em JSON
 bit2 --top -sV --json out.json scanme.nmap.org
 
+# compara dois resultados JSON salvos (não executa novo scan)
+bit2 --diff out-anterior.json out-atual.json
+
 # lê alvos de um arquivo
 bit2 --target-file hosts.txt --top
 
@@ -176,6 +179,41 @@ bit2 --no-color --top alvo.com
 # mostrar/exportar somente portas abertas
 bit2 --open-only --output grep -p 22,80,443 alvo.com
 bit2 --open-only --json abertas.json -p 22,80,443 alvo.com
+```
+
+### Comparar scans salvos
+
+Salve os resultados com `--json` e passe os dois arquivos a `--diff`, na ordem
+antigo e novo. O comparador mostra portas adicionadas (`+`), removidas (`-`) e
+resultados alterados (`~`), considerando estado, serviço, banner e confidence.
+Esse modo é offline e não inicia uma varredura. Para que uma porta ausente indique
+uma mudança real, compare scans com o mesmo alvo, protocolos e conjunto de portas.
+
+```bash
+bit2 --json scan-antes.json -p 22,80,443 192.0.2.10
+bit2 --json scan-depois.json -p 22,80,443 192.0.2.10
+bit2 --diff scan-antes.json scan-depois.json
+```
+
+### Docker
+
+Construa a imagem na raiz do repositório. O container roda como usuário não-root
+e inicia exibindo a ajuda:
+
+```bash
+docker build -t bit2 .
+docker run --rm bit2 --version
+docker run --rm bit2 --help
+```
+
+Para salvar relatórios no diretório atual, monte-o e execute o container com o
+UID/GID local:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/reports" bit2 \
+  --json /reports/scan.json -p 22,80,443 192.0.2.10
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/reports:ro" bit2 \
+  --diff /reports/scan-antes.json /reports/scan.json
 ```
 
 ### Output de exemplo
@@ -249,6 +287,7 @@ Formato: `ip:porta:proto:estado:servico:confidence:banner`
 | `--retry N` | Tentativas extras em portas `filtered` | `0` |
 | `-sV, --service` | Banner grabbing + detecção de serviço | off |
 | `--json FILE` | Salva resultado em JSON | — |
+| `--diff OLD NEW` | Compara dois relatórios JSON salvos, sem executar scan | — |
 | `--output MODE` | Formato de saída: `normal`, `xml`, `grep` | `normal` |
 | `-v, --verbose` | Mostra portas fechadas e filtradas (só modo normal) | off |
 | `--open-only` | Suprime tudo que não estiver aberto em saída normal, live, XML, grep e JSON | off |
@@ -275,13 +314,17 @@ bit2/
 │   ├── udp.py             # UDP scan com ICMP detection
 │   ├── signatures.py      # TOP_PORTS, SIGS (com confidence), PROBES, UDP_PAYLOADS
 │   ├── targets.py         # parsing de alvos/portas + discovery
-│   └── output.py          # formatadores (xml, grep, is_open)
-├── tests/                 # suite pytest (90 testes)
+│   ├── output.py          # formatadores (xml, grep, is_open)
+│   └── diff.py            # comparação offline entre relatórios JSON
+├── tests/                 # suite pytest
 │   ├── test_targets.py    # parsing
 │   ├── test_scanner.py    # TCP scan + classificação (mock)
 │   ├── test_udp.py        # UDP scan (mock)
 │   ├── test_output.py     # formatadores
+│   ├── test_diff.py       # comparação de relatórios
 │   └── test_integration.py # servidor TCP/UDP local
+├── Dockerfile             # imagem mínima, executa como não-root
+├── .dockerignore          # exclui arquivos de desenvolvimento do contexto Docker
 ├── .github/workflows/
 │   └── ci.yml             # GitHub Actions
 ├── bit2.py                # entry point (trivial)
@@ -407,9 +450,13 @@ Configuração em [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 - [x] CI via GitHub Actions
 - [x] Classificação TCP precisa (`open`/`closed`/`filtered`)
 - [x] Retry em timeout (`--retry N`)
-- [ ] Diff entre scans (`--diff`)
-- [ ] Dockerfile
-      
+- [ ] Timing templates (`-T0` a `-T5`)
+- [ ] SYN scan opcional (requer root)
+- [ ] Fingerprint de OS via TTL e TCP window size
+- [ ] Scheduler global multi-host (paralelismo entre hosts)
+- [ ] IPv6
+- [ ] Publicação no PyPI
+- [ ] Release automatizado
 ---
 
 ## Aviso legal
