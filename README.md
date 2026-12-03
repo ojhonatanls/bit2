@@ -3,12 +3,6 @@
 > Scanner de rede CLI escrito em Python puro, sem dependências externas.
 > Feito pra ser rápido, legível e útil de verdade na linha de comando.
 
-### Sobre
-
-`bit2` é um scanner de rede inspirado no `nmap`, construído do zero usando apenas a biblioteca padrão do Python. O objetivo é ser uma alternativa leve para reconhecimento rápido de rede.
-
-Foi escrito por vícios dos meus dedos em manias que eu tinha sempre que usava o nmap, além de uma organização visual que seja confortável para os meus olhos. Só isso.
-
 ---
 
 ## Instalação
@@ -18,54 +12,51 @@ Foi escrito por vícios dos meus dedos em manias que eu tinha sempre que usava o
 - Python 3.8 ou superior
 - Nenhum pacote externo
 
-### Setup via pip e ferramentas necessárias para execução:
+### Instalação via pip
 
 ```bash
 git clone https://github.com/ojhonatanls/bit2.git
 cd bit2
 python3 -m venv venv
 source venv/bin/activate
-sudo dnf install python3-tkinter
 pip install -e .
 ```
 
 Isso instala o comando `bit2` no seu PATH (usa o `pyproject.toml`).
+Tkinter é opcional e necessário apenas para a interface gráfica. Se não estiver
+disponível, instale o pacote da sua distribuição:
+
+- Fedora: `sudo dnf install python3-tkinter`
+- Debian/Ubuntu: `sudo apt install python3-tk`
 
 ---
 
 ## Uso
 
-### Interface gráfica para relatórios
+### Relatórios JSON
 
-`app.py` abre uma interface local para visualizar relatórios JSON criados com
-`--json` e comparar dois arquivos existentes. A interface é somente para
-relatórios: ela **não inicia nem controla scans**.
-
-1. Gere um ou mais relatórios JSON pela CLI:
+Salve os resultados com `--json`. Para comparar, passe primeiro o relatório
+antigo a `--diff`; use o mesmo alvo, protocolo e conjunto de portas nos dois
+scans.
 
 ```bash
-bit2 --json scan.json -p 22,80,443 192.0.2.10
+bit2 --json scan-antes.json -p 22,80,443 192.0.2.10
+bit2 --json scan-depois.json -p 22,80,443 192.0.2.10
+bit2 --diff scan-antes.json scan-depois.json
 ```
 
-2. Na pasta do projeto, inicie o visualizador:
+Para abrir a interface local:
 
 ```bash
 python3 app.py
 ```
 
-3. Clique em **Abrir relatório JSON…** e selecione o arquivo gerado. Se houver
-   vários hosts no relatório, escolha um no seletor **Host**. A tabela mostra
-   porta, protocolo, estado, serviço, confiança e banner/versão.
-4. Para comparar, clique em **Comparar dois relatórios…**. Selecione primeiro
-   o relatório anterior e depois o atual. A janela de resultado lista portas
-   adicionadas (`+`), removidas (`-`) e alteradas (`~`), incluindo mudanças de
-   estado, serviço, banner ou confiança.
+`app.py` só visualiza e compara relatórios; não inicia scans. Clique em
+**Abrir relatório JSON…** para carregar um arquivo ou em
+**Comparar dois relatórios…** para ver portas adicionadas (`+`), removidas
+(`-`) ou alteradas (`~`).
 
-O visualizador usa Tkinter, que acompanha muitas instalações do Python. Se não
-estiver disponível no Linux, instale o pacote correspondente à distribuição,
-por exemplo `python3-tk` no Debian/Ubuntu ou `python3-tkinter` no Fedora.
-Também é possível exibir e comparar relatórios pelo terminal, sem abrir a
-janela (inclusive em ambientes sem Tkinter):
+Sem interface gráfica, leia ou compare relatórios no terminal:
 
 ```bash
 python3 app.py scan.json
@@ -114,12 +105,6 @@ bit2 --top -sV --output xml scanme.nmap.org > out.xml
 # output grep (fácil de filtrar com awk/grep)
 bit2 --top -sV --output grep scanme.nmap.org
 
-# salva resultado em JSON
-bit2 --top -sV --json out.json scanme.nmap.org
-
-# compara dois resultados JSON salvos (não executa novo scan)
-bit2 --diff out-anterior.json out-atual.json
-
 # lê alvos de um arquivo
 bit2 --target-file hosts.txt --top
 
@@ -141,20 +126,6 @@ bit2 --no-color --top alvo.com
 # mostrar/exportar somente portas abertas
 bit2 --open-only --output grep -p 22,80,443 alvo.com
 bit2 --open-only --json abertas.json -p 22,80,443 alvo.com
-```
-
-### Comparar scans salvos
-
-Salve os resultados com `--json` e passe os dois arquivos a `--diff`, na ordem
-antigo e novo. O comparador mostra portas adicionadas (`+`), removidas (`-`) e
-resultados alterados (`~`), considerando estado, serviço, banner e confidence.
-Esse modo é offline e não inicia uma varredura. Para que uma porta ausente indique
-uma mudança real, compare scans com o mesmo alvo, protocolos e conjunto de portas.
-
-```bash
-bit2 --json scan-antes.json -p 22,80,443 192.0.2.10
-bit2 --json scan-depois.json -p 22,80,443 192.0.2.10
-bit2 --diff scan-antes.json scan-depois.json
 ```
 
 ### Docker
