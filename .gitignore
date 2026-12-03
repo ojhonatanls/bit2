@@ -21,6 +21,7 @@ out.xml
 scan.json
 scan-antes.json
 scan-depois.json
+abertas.json
 *.log
 
 # editor
