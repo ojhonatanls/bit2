@@ -18,6 +18,9 @@ hosts.txt
 ports.txt
 out.json
 out.xml
+scan.json
+scan-antes.json
+scan-depois.json
 *.log
 
 # editor
