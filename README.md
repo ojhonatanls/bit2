@@ -13,7 +13,8 @@
 `bit2` é um scanner de rede inspirado no `nmap`, construído do zero usando apenas a biblioteca padrão do Python. O objetivo é ser uma alternativa leve para reconhecimento rápido de rede, com foco em:
 
 - **Zero dependências** — só `stdlib`, roda em qualquer máquina com Python 3.8+
-- **CLI-first** — sem GUI, sem config file, só flags diretas
+- **CLI-first** — comandos diretos por flags, sem arquivo de configuração
+- **Visualizador offline** — GUI opcional para abrir e comparar relatórios JSON; não inicia scans
 - **Multi-protocolo** — TCP connect scan e UDP scan
 - **Classificação precisa** — `open` / `closed` / `filtered` (alinhado com nmap)
 - **Output flexível** — tabela colorida, XML (nmap-like), grep ou JSON
@@ -42,6 +43,8 @@ Foi escrito como exercício de sistemas + redes, e acabou virando uma ferramenta
 | Output XML compatível com nmap | ✅ |
 | Output grep-friendly pra pipeline | ✅ |
 | Export JSON estruturado | ✅ |
+| Comparação offline de relatórios (`--diff`) | ✅ |
+| Interface gráfica para visualizar e comparar relatórios salvos (`app.py`) | ✅ |
 | Progress bar (TTY-aware) | ✅ |
 | Modo live (streaming) e ordenado (buffer) | ✅ |
 | Resolução DNS + reverse DNS | ✅ |
@@ -112,14 +115,33 @@ python3 -m py_compile bit2.py bit2/*.py
 
 ### Interface gráfica para relatórios
 
-`app.py` abre uma interface local para visualizar relatórios JSON criados pelo
-`--json` e comparar dois arquivos existentes. Ela não inicia nem controla scans.
-É necessário ter Tkinter instalado; em algumas distribuições Linux ele vem em
-um pacote separado (por exemplo, `python3-tk`).
+`app.py` abre uma interface local para visualizar relatórios JSON criados com
+`--json` e comparar dois arquivos existentes. A interface é somente para
+relatórios: ela **não inicia nem controla scans**.
+
+1. Gere um ou mais relatórios JSON pela CLI:
+
+```bash
+bit2 --json scan.json -p 22,80,443 192.0.2.10
+```
+
+2. Na pasta do projeto, inicie o visualizador:
 
 ```bash
 python3 app.py
 ```
+
+3. Clique em **Abrir relatório JSON…** e selecione o arquivo gerado. Se houver
+   vários hosts no relatório, escolha um no seletor **Host**. A tabela mostra
+   porta, protocolo, estado, serviço, confiança e banner/versão.
+4. Para comparar, clique em **Comparar dois relatórios…**. Selecione primeiro
+   o relatório anterior e depois o atual. A janela de resultado lista portas
+   adicionadas (`+`), removidas (`-`) e alteradas (`~`), incluindo mudanças de
+   estado, serviço, banner ou confiança.
+
+O visualizador usa Tkinter, que acompanha muitas instalações do Python. Se não
+estiver disponível no Linux, instale o pacote correspondente à distribuição,
+por exemplo `python3-tk` no Debian/Ubuntu ou `python3-tkinter` no Fedora.
 
 ### Sintaxe básica
 
@@ -333,12 +355,14 @@ bit2/
 │   ├── test_udp.py        # UDP scan (mock)
 │   ├── test_output.py     # formatadores
 │   ├── test_diff.py       # comparação de relatórios
+│   ├── test_app.py        # visualizador offline
 │   └── test_integration.py # servidor TCP/UDP local
 ├── Dockerfile             # imagem mínima, executa como não-root
 ├── .dockerignore          # exclui arquivos de desenvolvimento do contexto Docker
 ├── .github/workflows/
 │   └── ci.yml             # GitHub Actions
 ├── bit2.py                # entry point (trivial)
+├── app.py                 # visualizador offline de relatórios JSON (Tkinter)
 ├── bit2.sh                # wrapper shell (rode `chmod +x bit2.sh` após clonar)
 ├── Makefile               # atalhos (make test, make lint, make ci)
 ├── pyproject.toml         # empacotamento + config de testes
