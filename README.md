@@ -407,16 +407,9 @@ Configuração em [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 - [x] CI via GitHub Actions
 - [x] Classificação TCP precisa (`open`/`closed`/`filtered`)
 - [x] Retry em timeout (`--retry N`)
-- [ ] Timing templates (`-T0` a `-T5`)
-- [ ] SYN scan opcional (requer root)
-- [ ] Fingerprint de OS via TTL e TCP window size
-- [ ] Scheduler global multi-host (paralelismo entre hosts)
-- [ ] IPv6
 - [ ] Diff entre scans (`--diff`)
-- [ ] Publicação no PyPI
 - [ ] Dockerfile
-- [ ] Release automatizado
-
+      
 ---
 
 ## Aviso legal
