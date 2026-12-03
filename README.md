@@ -29,11 +29,12 @@ Foi escrito como exercício de sistemas + redes, e acabou virando uma ferramenta
 |---|---|
 | TCP connect scan com classificação `open`/`closed`/`filtered` | ✅ |
 | UDP scan com detecção de `closed` via ICMP | ✅ |
+| Detecção de serviço em banners TCP e respostas UDP com `-sV` | ✅ |
 | Retry configurável em portas filtered (`--retry N`) | ✅ |
 | Concorrência via threads (`concurrent.futures`) | ✅ |
 | Top 100 portas TCP + top UDP (baseado no nmap) | ✅ |
 | Range customizado (`1-1024`, `22,80,8000-8100`) | ✅ |
-| CIDR (`192.168.0.0/24`) + range de IP (`10.0.0.1-20`) + lista | ✅ |
+| CIDR (`192.168.0.0/24`, `/31`, `/32`) + range de IP (`10.0.0.1-20`) + lista | ✅ |
 | Host discovery TCP (sem root) | ✅ |
 | Banner grabbing com probe por porta | ✅ |
 | Identificação de serviço por assinatura regex com confidence | ✅ |
@@ -71,9 +72,7 @@ Se não quiser usar pip:
 ```bash
 git clone https://github.com/ojhonatanls/bit2.git
 cd bit2
-# torna o wrapper executavel
 chmod +x bit2.sh
-make install-global   # copia pra /usr/local/bin
 ```
 
 Ou roda direto do diretório (sem `chmod`):
@@ -120,7 +119,7 @@ bit2 [flags] <host>
 O `<host>` aceita:
 
 - Host único: `192.168.0.1`, `scanme.nmap.org`
-- CIDR: `192.168.0.0/24`
+- CIDR: `192.168.0.0/24`, incluindo `/31` e `/32`
 - Range de IP: `10.0.0.1-10.0.0.20`
 - Lista com vírgula: `10.0.0.1,10.0.0.5,scanme.nmap.org`
 - Mix de tudo acima
@@ -132,7 +131,7 @@ O `<host>` aceita:
 # top 100 portas TCP com detecção de serviço (default)
 bit2 scanme.nmap.org
 
-# UDP scan nas portas top
+# UDP scan nas portas top UDP
 bit2 -sU --top-udp 127.0.0.1
 
 # UDP + TCP juntos
@@ -173,6 +172,10 @@ bit2 -p 1-100 -v 10.0.0.1
 
 # desabilitar cor (útil pra log em arquivo)
 bit2 --no-color --top alvo.com
+
+# mostrar/exportar somente portas abertas
+bit2 --open-only --output grep -p 22,80,443 alvo.com
+bit2 --open-only --json abertas.json -p 22,80,443 alvo.com
 ```
 
 ### Output de exemplo
@@ -248,7 +251,7 @@ Formato: `ip:porta:proto:estado:servico:confidence:banner`
 | `--json FILE` | Salva resultado em JSON | — |
 | `--output MODE` | Formato de saída: `normal`, `xml`, `grep` | `normal` |
 | `-v, --verbose` | Mostra portas fechadas e filtradas (só modo normal) | off |
-| `--open-only` | Suprime tudo que não estiver aberto | off |
+| `--open-only` | Suprime tudo que não estiver aberto em saída normal, live, XML, grep e JSON | off |
 | `--live` | Imprime em tempo real (sem ordenar) | off |
 | `--no-progress` | Desabilita barra de progresso | off |
 | `--no-color` | Desabilita ANSI colors | off |
@@ -273,7 +276,7 @@ bit2/
 │   ├── signatures.py      # TOP_PORTS, SIGS (com confidence), PROBES, UDP_PAYLOADS
 │   ├── targets.py         # parsing de alvos/portas + discovery
 │   └── output.py          # formatadores (xml, grep, is_open)
-├── tests/                 # suite pytest (65 testes)
+├── tests/                 # suite pytest (90 testes)
 │   ├── test_targets.py    # parsing
 │   ├── test_scanner.py    # TCP scan + classificação (mock)
 │   ├── test_udp.py        # UDP scan (mock)
