@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline graphical viewer for bit2 JSON scan reports."""
 
+import argparse
 import sys
 
 try:
@@ -46,6 +47,13 @@ def report_summary(report):
         f"   |   Fechadas: {report.get('closed', 0)}"
         f"   |   Filtradas: {report.get('filtered', 0)}"
     )
+
+
+def format_text_report(report):
+    lines = [report_summary(report), "", "PORTA  PROTOCOLO  ESTADO       SERVICO  CONFIANCA  BANNER"]
+    for port, proto, state, service, confidence, banner in report_rows(report):
+        lines.append(f"{port:<6} {proto:<10} {state:<12} {service:<8} " f"{confidence:<10} {banner}")
+    return "\n".join(lines)
 
 
 class ReportViewer:
@@ -185,13 +193,58 @@ class ReportViewer:
         frame.columnconfigure(0, weight=1)
 
 
-def main():
-    if tk is None:
+def cli_fallback(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="python3 app.py",
+        description="Visualizador offline de relatórios bit2",
+    )
+    parser.add_argument("report", nargs="?", help="Relatório JSON para exibir")
+    parser.add_argument(
+        "--diff",
+        nargs=2,
+        metavar=("ANTERIOR", "ATUAL"),
+        help="Compara dois relatórios JSON",
+    )
+    args = parser.parse_args(argv)
+
+    if args.diff:
+        try:
+            previous = load_reports(args.diff[0])
+            current = load_reports(args.diff[1])
+            result = format_diff(compare_reports(previous, current))
+        except ValueError as exc:
+            print(f"Erro: não foi possível comparar os relatórios: {exc}", file=sys.stderr)
+            return 1
+        print(result)
+        return 0
+
+    if not args.report:
         print(
-            f"Erro: Tkinter não está disponível nesta instalação do Python: {_tk_import_error}",
+            "Erro: Tkinter não está disponível nesta instalação do Python.",
+            file=sys.stderr,
+        )
+        if _tk_import_error is not None:
+            print(f"Detalhe: {_tk_import_error}", file=sys.stderr)
+        print(
+            "Use um Python com Tkinter instalado ou execute o modo terminal:\n"
+            "  python3 app.py scan.json\n"
+            "  python3 app.py --diff scan-antes.json scan-depois.json",
             file=sys.stderr,
         )
         return 1
+
+    try:
+        reports = load_reports(args.report)
+    except ValueError as exc:
+        print(f"Erro: {exc}", file=sys.stderr)
+        return 1
+    print("\n\n".join(format_text_report(report) for report in reports))
+    return 0
+
+
+def main(argv=None):
+    if tk is None:
+        return cli_fallback(argv)
     try:
         root = tk.Tk()
     except tk.TclError as exc:
