@@ -1,0 +1,30 @@
+{
+  "host": "alvo.com",
+  "ip": "68.220.237.27",
+  "rdns": null,
+  "scanned": 3,
+  "proto": "tcp",
+  "duration": 1.503,
+  "open": 2,
+  "open_filtered": 0,
+  "closed": 0,
+  "filtered": 0,
+  "results": [
+    {
+      "port": 80,
+      "proto": "tcp",
+      "state": "open",
+      "service": null,
+      "banner": null,
+      "confidence": 0.0
+    },
+    {
+      "port": 443,
+      "proto": "tcp",
+      "state": "open",
+      "service": null,
+      "banner": null,
+      "confidence": 0.0
+    }
+  ]
+}

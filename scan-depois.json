@@ -1,0 +1,38 @@
+{
+  "host": "192.0.2.10",
+  "ip": "192.0.2.10",
+  "rdns": null,
+  "scanned": 3,
+  "proto": "tcp",
+  "duration": 1.504,
+  "open": 0,
+  "open_filtered": 0,
+  "closed": 0,
+  "filtered": 3,
+  "results": [
+    {
+      "port": 22,
+      "proto": "tcp",
+      "state": "filtered",
+      "service": null,
+      "banner": null,
+      "confidence": 0.0
+    },
+    {
+      "port": 80,
+      "proto": "tcp",
+      "state": "filtered",
+      "service": null,
+      "banner": null,
+      "confidence": 0.0
+    },
+    {
+      "port": 443,
+      "proto": "tcp",
+      "state": "filtered",
+      "service": null,
+      "banner": null,
+      "confidence": 0.0
+    }
+  ]
+}
