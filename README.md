@@ -57,7 +57,7 @@ Foi escrito como exercício de sistemas + redes, e acabou virando uma ferramenta
 ### Setup via pip (recomendado)
 
 ```bash
-git clone https://github.com/beaverbit/bit2.git
+git clone https://github.com/ojhonatanls/bit2.git
 cd bit2
 pip install -e .
 ```
