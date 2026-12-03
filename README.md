@@ -1,10 +1,7 @@
-# bit2
+# bit2 🐉
 
 > Scanner de rede CLI escrito em Python puro, sem dependências externas.
 > Feito pra ser rápido, legível e útil de verdade na linha de comando.
-
-![Python](https://img.shields.io/badge/python-3.8%2B-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
 
 ### Sobre
 
