@@ -159,7 +159,10 @@ def scan_single_target(host, ip, jobs, args, proto_label, human_output):
                 results.append(r)
                 done += 1
                 if human_output and args.live:
-                    if r["state"] in out_fmt.RELEVANT_STATES:
+                    if args.open_only:
+                        if r["state"] == "open":
+                            print_result(r)
+                    elif r["state"] in out_fmt.RELEVANT_STATES:
                         print_result(r)
                     elif args.verbose and not args.open_only:
                         print_result(r)
@@ -183,7 +186,10 @@ def scan_single_target(host, ip, jobs, args, proto_label, human_output):
     if human_output and not args.live:
         results.sort(key=lambda x: (x.get("proto", "tcp"), x["port"]))
         for r in results:
-            if r["state"] in out_fmt.RELEVANT_STATES:
+            if args.open_only:
+                if r["state"] == "open":
+                    print_result(r)
+            elif r["state"] in out_fmt.RELEVANT_STATES:
                 print_result(r)
             elif args.verbose and not args.open_only:
                 print_result(r)
@@ -304,22 +310,20 @@ def _choose_ports(args, explicito):
     tcp_ports = []
     udp_ports = []
 
-    if args.udp and not args.also_tcp and not args.top:
-        # -sU puro: so UDP (portas explicitas ou top UDP)
-        udp_ports = explicito if explicito is not None else UDP_TOP_PORTS
-        tcp_ports = []
-    elif args.udp and (args.also_tcp or args.top):
-        # -sU + --also-tcp/--top: TCP + UDP
-        udp_ports = explicito if explicito is not None else UDP_TOP_PORTS
-        tcp_ports = TOP_PORTS
+    if args.udp:
+        if args.also_tcp:
+            tcp_ports = explicito if explicito is not None else TOP_PORTS
+            udp_ports = explicito if explicito is not None else UDP_TOP_PORTS
+        elif args.top:
+            tcp_ports = TOP_PORTS
+            udp_ports = explicito if explicito is not None else UDP_TOP_PORTS
+        else:
+            udp_ports = explicito if explicito is not None else UDP_TOP_PORTS
     elif args.top_udp:
-        # --top-udp sem -sU: UDP top + TCP (explicito ou top)
         udp_ports = UDP_TOP_PORTS
         tcp_ports = explicito if explicito is not None else TOP_PORTS
     else:
-        # modo TCP normal
         tcp_ports = explicito if explicito is not None else TOP_PORTS
-        udp_ports = []
 
     return tcp_ports, udp_ports
 
@@ -462,18 +466,27 @@ def main(argv=None):
         print(linha_final)
 
     if args.output == "xml":
-        print(out_fmt.fmt_xml(all_reports))
+        print(out_fmt.fmt_xml(all_reports, open_only=args.open_only))
     elif args.output == "grep":
-        print(out_fmt.fmt_grep(all_reports))
+        print(out_fmt.fmt_grep(all_reports, open_only=args.open_only))
 
     if args.json_out:
+        json_reports = all_reports
+        if args.open_only:
+            json_reports = []
+            for report in all_reports:
+                filtered_report = dict(report)
+                filtered_report["results"] = [
+                    r for r in report["results"] if r["state"] == "open"
+                ]
+                json_reports.append(filtered_report)
         payload = {
-            "targets": len(all_reports),
+            "targets": len(json_reports),
             "duration": round(dt_global, 3),
-            "reports": all_reports,
+            "reports": json_reports,
         }
-        if len(all_reports) == 1:
-            payload = all_reports[0]
+        if len(json_reports) == 1:
+            payload = json_reports[0]
         _save_json(args.json_out, payload)
 
 

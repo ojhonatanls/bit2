@@ -22,7 +22,7 @@ def fmt_normal_header(host, ip, rdns, ports_count, threads, timeout, proto):
     linhas.append("")
     linhas.append(f"bit2 scan report for {host}")
     linhas.append("-" * 52)
-    if ip and ip != host:
+    if ip:
         linhas.append(f"IP:       {ip}")
     if rdns:
         linhas.append(f"rDNS:     {rdns}")
@@ -38,7 +38,7 @@ def _relevant(results):
     return [r for r in results if r["state"] in RELEVANT_STATES]
 
 
-def fmt_xml(reports):
+def fmt_xml(reports, open_only=False):
     if isinstance(reports, dict):
         reports = [reports]
     ts = int(time.time())
@@ -54,7 +54,10 @@ def fmt_xml(reports):
         if rep.get("rdns"):
             out.append(f'    <hostnames><hostname name={sax.quoteattr(rep["rdns"])}/></hostnames>')
         out.append('    <ports>')
-        for r in _relevant(rep["results"]):
+        relevant = _relevant(rep["results"])
+        if open_only:
+            relevant = [r for r in relevant if r["state"] == "open"]
+        for r in relevant:
             state = r["state"]
             if state == "open|filtered":
                 state_xml = "open|filtered"
@@ -84,14 +87,17 @@ def fmt_xml(reports):
     return "\n".join(out)
 
 
-def fmt_grep(reports):
+def fmt_grep(reports, open_only=False):
     # formato host:porta:proto:estado:servico:confidence:banner
     if isinstance(reports, dict):
         reports = [reports]
     linhas = []
     for rep in reports:
         ip = rep["ip"]
-        for r in _relevant(rep["results"]):
+        relevant = _relevant(rep["results"])
+        if open_only:
+            relevant = [r for r in relevant if r["state"] == "open"]
+        for r in relevant:
             proto = r.get("proto", "tcp")
             svc = r.get("service") or ""
             conf = r.get("confidence") or 0.0

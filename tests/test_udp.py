@@ -9,6 +9,18 @@ from bit2.udp import scan_udp_port
 
 class TestScanUdpPort:
     @patch("bit2.udp.socket.socket")
+    def test_service_detect_com_banner_udp(self, mock_socket):
+        instance = MagicMock()
+        instance.recv.return_value = b"SSH-2.0-OpenSSH_9.0"
+        mock_socket.return_value = instance
+
+        r = scan_udp_port("127.0.0.1", 22, 0.5, service_detect=True)
+
+        assert r["state"] == "open"
+        assert r["service"] == "SSH"
+        assert r["confidence"] == 1.00
+
+    @patch("bit2.udp.socket.socket")
     def test_resposta_vira_open(self, mock_socket):
         instance = MagicMock()
         instance.recv.return_value = b"hello-udp"

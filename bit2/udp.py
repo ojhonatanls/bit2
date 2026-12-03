@@ -3,9 +3,11 @@
 # e a gente nunca ve a porta como closed. com connect, ele entrega
 # como ECONNREFUSED no proximo recvfrom
 
+import errno
 import socket
 
 from .signatures import UDP_PAYLOADS
+from .scanner import identify
 
 
 def _payload_for(port):
@@ -34,7 +36,7 @@ def _one_probe(ip, port, timeout, payload):
         except ConnectionRefusedError:
             return "closed", b""
         except OSError as e:
-            if getattr(e, "errno", None) == 111:
+            if getattr(e, "errno", None) == errno.ECONNREFUSED:
                 return "closed", b""
             return "open|filtered", b""
     except Exception:
@@ -75,5 +77,11 @@ def scan_udp_port(ip, port, timeout, service_detect=False, retries=0):
     result["state"] = last_state
     if last_data:
         result["banner"] = last_data[:80].decode("latin-1", "ignore").strip()
+        if service_detect:
+            name, extra, conf = identify(last_data)
+            result["service"] = name
+            result["confidence"] = conf
+            if extra:
+                result["banner"] = extra
 
     return result

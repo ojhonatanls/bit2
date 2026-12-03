@@ -83,6 +83,15 @@ class TestFmtXml:
         hosts = root.findall("host")
         assert len(hosts) == 1
 
+    def test_xml_open_only_remove_indeterminadas(self):
+        rep = _fake_report()
+        rep["results"].append(
+            {"port": 53, "proto": "udp", "state": "open|filtered", "service": None, "banner": None, "confidence": 0.0}
+        )
+        root = ET.fromstring(fmt_xml(rep, open_only=True))
+        portids = [p.get("portid") for p in root.findall(".//port")]
+        assert "53" not in portids
+
 
 class TestFmtGrep:
     def test_grep_so_relevantes(self):

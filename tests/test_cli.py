@@ -1,6 +1,7 @@
 import pytest
 
-from bit2.cli import _load_lines, _save_json, build_parser, main
+from bit2.cli import _choose_ports, _load_lines, _save_json, build_parser, main
+from bit2.signatures import UDP_TOP_PORTS
 
 
 @pytest.mark.parametrize("value", ["0", "-1", "abc"])
@@ -50,3 +51,17 @@ def test_discovery_sem_portas_validas_mostra_erro(capsys):
         main(["--discovery-ports", "70000", "-p", "80", "127.0.0.1"])
 
     assert "nenhuma porta valida" in capsys.readouterr().err
+
+
+def test_udp_puro_usa_somente_portas_udp():
+    args = build_parser().parse_args(["-sU", "127.0.0.1"])
+    tcp_ports, udp_ports = _choose_ports(args, None)
+    assert tcp_ports == []
+    assert udp_ports == UDP_TOP_PORTS
+
+
+def test_udp_e_tcp_com_portas_explicitas():
+    args = build_parser().parse_args(["-sU", "--also-tcp", "-p", "53,80", "127.0.0.1"])
+    tcp_ports, udp_ports = _choose_ports(args, [53, 80])
+    assert tcp_ports == [53, 80]
+    assert udp_ports == [53, 80]

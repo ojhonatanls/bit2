@@ -69,7 +69,13 @@ def _try_connect(ip, port, timeout):
     s.settimeout(timeout)
     try:
         code = s.connect_ex((ip, port))
-        return code, s
+        if code == 0:
+            return code, s
+        try:
+            s.close()
+        except Exception:
+            pass
+        return code, None
     except socket.timeout:
         # timeout nao tem err_code, tratamos separado
         try:
